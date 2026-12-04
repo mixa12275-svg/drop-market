@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Адмін-панель власника — DropHub UA</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 20px; }
+    .wrap { max-width: 1150px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05); margin-bottom: 20px; }
+    h1, h2 { margin-top: 0; font-size: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat-box { background: #fff; border-radius: 16px; padding: 20px; border-left: 5px solid #2563eb; box-shadow: 0 4px 14px rgba(15,23,42,0.04); }
+    .stat-box.green { border-left-color: #059669; }
+    .stat-box.amber { border-left-color: #d97706; }
+    .stat-box small { color: #64748b; font-weight: 700; text-transform: uppercase; font-size: 11px; }
+    .stat-box strong { display: block; font-size: 26px; margin-top: 6px; color: #0f172a; }
+    input { padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .btn-green { background: #059669; }
+    .btn-del { background: #ef4444; padding: 5px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; }
+    .badge { padding: 3px 9px; border-radius: 50px; font-size: 11px; font-weight: 700; }
+    .b-supp { background: #fef3c7; color: #b45309; }
+    .b-drop { background: #dbeafe; color: #1d4ed8; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: #059669; color: #fff; padding: 12px 20px; border-radius: 10px; display: none; font-weight: 700; z-index: 999; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loginBox" class="card" style="max-width:400px; margin: 60px auto;">
+    <h1>🔐 Адмін-панель DropHub UA</h1>
+    <p style="font-size:13px; color:#64748b;">Керування комісією платформи, замовленнями та учасниками</p>
+    <input type="password" id="passIn" placeholder="Пароль адміністратора" style="width:100%; margin-bottom:12px;" onkeyup="if(event.key==='Enter') login()">
+    <button class="btn" style="width:100%;" onclick="login()">Увійти</button>
+  </div>
+
+  <div id="adminPanel" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
+      <h1>⚡ Панель керування DropHub UA</h1>
+      <a href="index.html" style="color:#2563eb; font-weight:700; text-decoration:none;">← Відкрити вітрину сайту</a>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box green">
+        <small>Чистий прибуток платформи</small>
+        <strong id="statFee">0 грн</strong>
+      </div>
+      <div class="stat-box">
+        <small>Усього дроп-замовлень</small>
+        <strong id="statOrders">0</strong>
+      </div>
+      <div class="stat-box amber">
+        <small>Товарів у каталозі</small>
+        <strong id="statProds">0</strong>
+      </div>
+      <div class="stat-box">
+        <small>Постачальників / Дропшипперів</small>
+        <strong id="statUsers">0 / 0</strong>
+      </div>
+    </div>
+
+    <div class="card" style="border: 2px solid #059669;">
+      <h2>💰 Комісія платформи (націнка зверху до ціни постачальника)</h2>
+      <p style="font-size:13px; color:#64748b; margin-top:0;">Цей відсоток автоматично додається до ціни кожного товару в каталозі для дропшипперів.</p>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <input type="number" id="markupInput" step="0.5" style="width:140px;" placeholder="10">
+        <span style="font-weight:700;">%</span>
+        <button class="btn btn-green" onclick="saveMarkup()">Зберегти націнку</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📦 Усі дроп-замовлення на платформі</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Дата</th><th>Товар</th><th>Ціна пост.</th><th>Комісія платформи</th><th>Ціна клієнту</th><th>Клієнт / Доставка</th><th>ТТН</th><th>Статус</th></tr></thead>
+          <tbody id="ordersTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>👥 Зареєстровані постачальники та дропшиппери</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Ім'я / Магазин</th><th>Роль</th><th>Email</th><th>Телефон</th><th>Дата реєстрації</th></tr></thead>
+          <tbody id="usersTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🗂️ Усі товари на платформі</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Назва</th><th>Категорія</th><th>Ціна пост.</th><th>Залишок</th><th>Дія</th></tr></thead>
+          <tbody id="prodsTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+  const SB_URL = 'https://supabase.co';
+  const SB_KEY = 'sb_publishable_y5tl3qmiHTmck6H7JaJ4Fg_vZpNXoy-';
+  const HEADERS = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+
+  function notify(msg, isErr) {
+    const t = document.getElementById('toast');
+    t.style.background = isErr ? '#dc2626' : '#059669';
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 3500);
+  }
+
+  function login() {
+    if (document.getElementById('passIn').value === 'J1609') {
+      sessionStorage.setItem('dh_admin', '1');
+      startAdmin();
+    } else notify('Невірний пароль', true);
+  }
+
+  if (sessionStorage.getItem('dh_admin') === '1') startAdmin();
+
+  async function startAdmin() {
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('adminPanel').style.display = 'block';
+    loadAllData();
+  }
+
+  async function loadAllData() {
+    const [setRes, ordRes, usrRes, prdRes] = await Promise.all([
+      fetch(`${SB_URL}/rest/v1/drop_settings?id=eq.1`, { headers: HEADERS }),
+      fetch(`${SB_URL}/rest/v1/drop_orders?order=id.desc`, { headers: HEADERS }),
+      fetch(`${SB_URL}/rest/v1/drop_profiles?order=created_at.desc`, { headers: HEADERS }),
+      fetch(`${SB_URL}/rest/v1/drop_products?order=id.desc&limit=200`, { headers: HEADERS })
+    ]);
+
+    const settings = await setRes.json();
+    const orders = await ordRes.json();
+    const users = await usrRes.json();
+    const products = await prdRes.json();
+
+    document.getElementById('markupInput').value = settings[0]?.markup_percent ?? 10;
+
+    const validOrders = orders.filter(o => o.status !== 'Повернення');
+    const totalFee = validOrders.reduce((s, o) => s + (Number(o.platform_fee) || 0) * (Number(o.qty) || 1), 0);
+    const suppCount = users.filter(u => u.role === 'supplier').length;
+    const dropCount = users.filter(u => u.role === 'dropshipper').length;
+
+    document.getElementById('statFee').textContent = `${Math.round(totalFee)} грн`;
+    document.getElementById('statOrders').textContent = orders.length;
+    document.getElementById('statProds').textContent = products.length;
+    document.getElementById('statUsers').textContent = `${suppCount} / ${dropCount}`;
+
+    document.getElementById('ordersTable').innerHTML = orders.map(o => `<tr>
+      <td>#${o.id}</td>
+      <td>${new Date(o.created_at).toLocaleDateString('uk-UA')}</td>
+      <td><strong>${o.product_title}</strong> (${o.qty} шт.)</td>
+      <td>${o.supplier_price * o.qty} грн</td>
+      <td><b style="color:#059669;">+${Math.round(o.platform_fee * o.qty)} грн</b></td>
+      <td>${o.client_price * o.qty} грн</td>
+      <td>${o.customer_name} (${o.customer_phone})<br><small>${o.delivery_info}</small></td>
+      <td><code>${o.ttn || '—'}</code></td>
+      <td><b>${o.status}</b></td>
+    </tr>`).join('') || '<tr><td colspan="9">Замовлень поки немає</td></tr>';
+
+    document.getElementById('usersTable').innerHTML = users.map(u => `<tr>
+      <td><strong>${u.full_name}</strong></td>
+      <td><span class="badge ${u.role === 'supplier' ? 'b-supp' : 'b-drop'}">${u.role === 'supplier' ? 'Постачальник' : 'Дропшиппер'}</span></td>
+      <td>${u.email}</td>
+      <td>${u.phone || '—'}</td>
+      <td>${new Date(u.created_at).toLocaleDateString('uk-UA')}</td>
+    </tr>`).join('') || '<tr><td colspan="5">Користувачів поки немає</td></tr>';
+
+    document.getElementById('prodsTable').innerHTML = products.map(p => `<tr>
+      <td>#${p.id}</td>
+      <td><strong>${p.title}</strong></td>
+      <td>${p.category}</td>
+      <td>${p.supplier_price} грн</td>
+      <td>${p.stock} шт.</td>
+      <td><button class="btn btn-del" onclick="removeProd(${p.id})">Видалити</button></td>
+    </tr>`).join('') || '<tr><td colspan="6">Товарів поки немає</td></tr>';
+  }
+
+  async function saveMarkup() {
+    const val = parseFloat(document.getElementById('markupInput').value);
+    if (isNaN(val) || val < 0) return notify('Введіть коректний відсоток', true);
+    await fetch(`${SB_URL}/rest/v1/drop_settings?id=eq.1`, {
+      method: 'PATCH', headers: HEADERS, body: JSON.stringify({ markup_percent: val })
+    });
+    notify(`Націнку платформи оновлено: +${val}%`);
+  }
+
+  async function removeProd(id) {
+    if (!confirm('Видалити товар з платформи?')) return;
+    await fetch(`${SB_URL}/rest/v1/drop_products?id=eq.${id}`, { method: 'DELETE', headers: HEADERS });
+    notify('Товар видалено');
+    loadAllData();
+  }
+</script>
+</body>
+</html>
