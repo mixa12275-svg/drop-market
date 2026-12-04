@@ -69,15 +69,10 @@
   <a href="index.html" class="back-link">← Повернутися до загального каталогу</a>
 </div>
 <script>
-  const SB_URL = 'https://supabase.co';
-  const SB_KEY = 'sb_publishable_y5tl3qmiHTmck6H7JaJ4Fg_vZpNXoy-';
-  const HEADERS = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
   let mode = 'login';
   let selectedRole = 'dropshipper';
 
-  if (localStorage.getItem('dh_user')) {
-    location.href = 'cabinet.html';
-  }
+  if (localStorage.getItem('dh_user')) location.href = 'cabinet.html';
 
   function switchMode(m) {
     mode = m;
@@ -100,47 +95,44 @@
     el.textContent = txt;
   }
 
+  async function db(path, method = 'GET', body = null) {
+    const r = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, method, body })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message || data.error || 'Помилка бази');
+    return data;
+  }
+
   async function submitAuth() {
     const email = document.getElementById('email').value.trim().toLowerCase();
     const password = document.getElementById('password').value.trim();
     const btn = document.getElementById('submitBtn');
-
-    if (!email || password.length < 6) {
-      return showMsg('Введіть коректний Email та пароль від 6 символів', true);
-    }
+    if (!email || password.length < 6) return showMsg('Введіть Email та пароль від 6 символів', true);
 
     btn.disabled = true;
     showMsg('Зачекайте...', false);
 
     try {
-      const checkRes = await fetch(`${SB_URL}/rest/v1/drop_profiles?email=eq.${encodeURIComponent(email)}&select=*`, { headers: HEADERS });
-      if (!checkRes.ok) throw new Error('Помилка з’єднання з базою');
-      const existing = await checkRes.json();
-
+      const existing = await db(`drop_profiles?email=eq.${encodeURIComponent(email)}&select=*`);
       if (mode === 'reg') {
-        if (existing.length > 0) throw new Error('Цей Email вже зареєстрований. Натисніть «Вхід у кабінет».');
+        if (existing.length > 0) throw new Error('Цей Email вже зареєстрований');
         const fullName = document.getElementById('fullName').value.trim();
         const phone = document.getElementById('phone').value.trim();
         if (!fullName || !phone) throw new Error('Заповніть ім’я та телефон');
 
-        const newId = crypto.randomUUID();
-        const profBody = { id: newId, email, password, full_name: fullName, phone, role: selectedRole };
-
-        const insRes = await fetch(`${SB_URL}/rest/v1/drop_profiles`, {
-          method: 'POST', headers: HEADERS, body: JSON.stringify(profBody)
-        });
-        if (!insRes.ok) throw new Error('Не вдалося створити акаунт');
+        const profBody = { id: crypto.randomUUID(), email, password, full_name: fullName, phone, role: selectedRole };
+        await db('drop_profiles', 'POST', profBody);
 
         localStorage.setItem('dh_user', JSON.stringify(profBody));
-        showMsg('Акаунт створено! Переходимо в кабінет...', false);
-        setTimeout(() => location.href = 'cabinet.html', 400);
+        location.href = 'cabinet.html';
       } else {
         const user = existing.find(u => u.password === password);
         if (!user) throw new Error('Невірний Email або пароль');
-
         localStorage.setItem('dh_user', JSON.stringify(user));
-        showMsg('Успішний вхід!', false);
-        setTimeout(() => location.href = 'cabinet.html', 400);
+        location.href = 'cabinet.html';
       }
     } catch (e) {
       showMsg(e.message, true);
