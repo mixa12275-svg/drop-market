@@ -71,6 +71,7 @@
 <script>
   const SB_URL = 'https://supabase.co';
   const SB_KEY = 'sb_publishable_y5tl3qmiHTmck6H7JaJ4Fg_vZpNXoy-';
+  const HEADERS = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
   let mode = 'login';
   let selectedRole = 'dropshipper';
 
@@ -100,7 +101,7 @@
   }
 
   async function submitAuth() {
-    const email = document.getElementById('email').value.trim();
+    const email = document.getElementById('email').value.trim().toLowerCase();
     const password = document.getElementById('password').value.trim();
     const btn = document.getElementById('submitBtn');
 
@@ -112,53 +113,34 @@
     showMsg('Зачекайте...', false);
 
     try {
+      const checkRes = await fetch(`${SB_URL}/rest/v1/drop_profiles?email=eq.${encodeURIComponent(email)}&select=*`, { headers: HEADERS });
+      if (!checkRes.ok) throw new Error('Помилка з’єднання з базою');
+      const existing = await checkRes.json();
+
       if (mode === 'reg') {
+        if (existing.length > 0) throw new Error('Цей Email вже зареєстрований. Натисніть «Вхід у кабінет».');
         const fullName = document.getElementById('fullName').value.trim();
         const phone = document.getElementById('phone').value.trim();
-        if (!fullName || !phone) {
-          btn.disabled = false;
-          return showMsg('Заповніть ім’я та телефон', true);
-        }
+        if (!fullName || !phone) throw new Error('Заповніть ім’я та телефон');
 
-        const authRes = await fetch(`${SB_URL}/auth/v1/signup`, {
-          method: 'POST',
-          headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+        const newId = crypto.randomUUID();
+        const profBody = { id: newId, email, password, full_name: fullName, phone, role: selectedRole };
+
+        const insRes = await fetch(`${SB_URL}/rest/v1/drop_profiles`, {
+          method: 'POST', headers: HEADERS, body: JSON.stringify(profBody)
         });
-        const authData = await authRes.json();
-        if (!authRes.ok) throw new Error(authData.msg || authData.error_description || 'Помилка реєстрації');
-
-        const userId = authData.user?.id || authData.id;
-        const profBody = { id: userId, email, full_name: fullName, phone, role: selectedRole };
-
-        await fetch(`${SB_URL}/rest/v1/drop_profiles`, {
-          method: 'POST',
-          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify(profBody)
-        });
+        if (!insRes.ok) throw new Error('Не вдалося створити акаунт');
 
         localStorage.setItem('dh_user', JSON.stringify(profBody));
         showMsg('Акаунт створено! Переходимо в кабінет...', false);
-        setTimeout(() => location.href = 'cabinet.html', 600);
+        setTimeout(() => location.href = 'cabinet.html', 400);
       } else {
-        const loginRes = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
-          method: 'POST',
-          headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        const loginData = await loginRes.json();
-        if (!loginRes.ok) throw new Error('Невірний Email або пароль');
+        const user = existing.find(u => u.password === password);
+        if (!user) throw new Error('Невірний Email або пароль');
 
-        const userId = loginData.user.id;
-        const pRes = await fetch(`${SB_URL}/rest/v1/drop_profiles?id=eq.${userId}&select=*`, {
-          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
-        });
-        const profiles = await pRes.json();
-        const profile = profiles[0] || { id: userId, email, full_name: email, phone: '', role: 'dropshipper' };
-
-        localStorage.setItem('dh_user', JSON.stringify(profile));
+        localStorage.setItem('dh_user', JSON.stringify(user));
         showMsg('Успішний вхід!', false);
-        setTimeout(() => location.href = 'cabinet.html', 500);
+        setTimeout(() => location.href = 'cabinet.html', 400);
       }
     } catch (e) {
       showMsg(e.message, true);
