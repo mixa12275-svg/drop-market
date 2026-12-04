@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DropHub UA — B2B платформа дропшипінгу</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+    .container { max-width: 1220px; margin: 0 auto; padding: 0 18px; }
+    header { background: #1e293b; color: #fff; padding: 14px 0; position: sticky; top: 0; z-index: 50; box-shadow: 0 4px 16px rgba(0,0,0,.1); }
+    .head-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .logo { font-size: 22px; font-weight: 900; color: #38bdf8; text-decoration: none; }
+    .search { flex: 1; max-width: 420px; display: flex; gap: 6px; }
+    .search input { width: 100%; padding: 9px 13px; border-radius: 10px; border: none; font-size: 14px; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 9px 16px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-green { background: #059669; }
+    .btn-outline { background: transparent; border: 1.5px solid #475569; color: #e2e8f0; }
+    .hero { background: linear-gradient(120deg, #1e3a8a, #2563eb); color: #fff; border-radius: 20px; padding: 28px 32px; margin: 22px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .hero h1 { margin: 0 0 8px; font-size: 26px; }
+    .hero p { margin: 0; color: #dbeafe; font-size: 14px; max-width: 560px; }
+    .cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 18px; }
+    .cat-btn { background: #fff; border: 1.5px solid #cbd5e1; padding: 8px 15px; border-radius: 50px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .cat-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; margin-bottom: 50px; }
+    .card { background: #fff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15,23,42,.08); }
+    .card img { width: 100%; height: 195px; object-fit: cover; background: #e2e8f0; }
+    .card-body { padding: 15px; display: flex; flex-direction: column; flex: 1; }
+    .tag { font-size: 11px; font-weight: 800; color: #2563eb; background: #eff6ff; padding: 3px 9px; border-radius: 6px; align-self: flex-start; margin-bottom: 6px; }
+    .title { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
+    .stock { font-size: 12px; color: #059669; font-weight: 700; margin-bottom: 10px; }
+    .price-row { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 10px; border-top: 1px solid #f1f5f9; }
+    .price { font-size: 19px; font-weight: 900; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 100; justify-content: center; align-items: center; padding: 16px; }
+    .modal { background: #fff; border-radius: 20px; max-width: 520px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 24px; position: relative; }
+    .close { position: absolute; top: 14px; right: 16px; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+    label { display: block; font-size: 12px; font-weight: 700; margin: 10px 0 4px; color: #334155; }
+    input, select { width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; }
+    .np-list { border: 1.5px solid #cbd5e1; border-radius: 10px; max-height: 150px; overflow-y: auto; background: #fff; margin-top: 4px; }
+    .np-item { padding: 8px 12px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    .np-item:hover { background: #eff6ff; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: #059669; color: #fff; padding: 12px 20px; border-radius: 10px; display: none; font-weight: 700; z-index: 999; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container head-row">
+    <a href="index.html" class="logo">⚡ DropHub UA</a>
+    <div class="search">
+      <input type="text" id="searchInput" placeholder="Пошук товару в базі..." oninput="filterProds()">
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button class="btn btn-green" onclick="exportCatalogCsv()">⬇️ Вивантажити прайс CSV</button>
+      <a href="auth.html" id="authLink" class="btn">Увійти / Реєстрація</a>
+      <a href="admin.html" class="btn btn-outline">Адмінка</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="hero">
+    <div>
+      <h1>Єдина база товарів для дропшипінгу в Україні</h1>
+      <p>Постачальники завантажують товари напряму, а дропшиппери оформлюють замовлення в 1 клік або вивантажують готовий CSV-прайс для Prom.ua, OLX та Instagram.</p>
+    </div>
+    <a href="auth.html" class="btn" style="background:#fff; color:#1e3a8a; padding:12px 20px; font-size:14px;">Почати роботу →</a>
+  </div>
+
+  <div class="cats" id="catsBar"></div>
+  <div class="grid" id="grid">Завантаження бази товарів...</div>
+</main>
+
+<!-- МОДАЛКА ОФОРМЛЕННЯ ДРОП-ЗАМОВЛЕННЯ -->
+<div class="modal-bg" id="orderModal" onclick="if(event.target===this) closeOrderModal()">
+  <div class="modal">
+    <button class="close" onclick="closeOrderModal()">×</button>
+    <h2 style="margin-top:0; font-size:19px;">📦 Оформлення дроп-замовлення</h2>
+    <div id="modalProdInfo" style="background:#f8fafc; padding:12px; border-radius:12px; font-size:13px; margin-bottom:12px;"></div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div>
+        <label>Кількість (шт.) *</label>
+        <input type="number" id="oQty" value="1" min="1" oninput="recalcOrder()">
+      </div>
+      <div>
+        <label>Ваша ціна для клієнта (грн/шт) *</label>
+        <input type="number" id="oClientPrice" oninput="recalcOrder()">
+      </div>
+    </div>
+    <div id="profitPreview" style="margin-top:6px; font-size:13px; font-weight:800; color:#059669;"></div>
+
+    <label>ПІБ отримувача *</label>
+    <input type="text" id="oCustName" placeholder="Іваненко Іван">
+    <label>Телефон отримувача *</label>
+    <input type="tel" id="oCustPhone" placeholder="+380...">
+
+    <label>Місто (Нова Пошта) *</label>
+    <input type="text" id="oCity" placeholder="Введіть місто..." oninput="searchCity(this.value)">
+    <div id="cityList" class="np-list" style="display:none;"></div>
+
+    <label>Відділення / Поштомат *</label>
+    <select id="oWh"><option value="">Спочатку оберіть місто</option></select>
+
+    <label>Номер ТТН (якщо вже створили в кабінеті НП)</label>
+    <input type="text" id="oTtn" placeholder="2045... (можна додати пізніше в кабінеті)">
+
+    <button class="btn btn-green" style="width:100%; margin-top:16px; padding:12px;" id="sendOrdBtn" onclick="submitDropOrder()">Підтвердити дроп-замовлення</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+  const SB_URL = 'https://supabase.co';
+  const SB_KEY = 'sb_publishable_y5tl3qmiHTmck6H7JaJ4Fg_vZpNXoy-';
+  const HEADERS = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+  const NP_KEY = '2623018a091c2001d242a62300a046f4';
+
+  const currentUser = JSON.parse(localStorage.getItem('dh_user') || 'null');
+  if (currentUser) {
+    const link = document.getElementById('authLink');
+    link.textContent = `👤 Кабінет (${currentUser.full_name})`;
+    link.href = 'cabinet.html';
+  }
+
+  let markupPercent = 10;
+  let allProducts = [];
+  let activeCat = 'all';
+  let activeProd = null;
+
+  function notify(msg, isErr) {
+    const t = document.getElementById('toast');
+    t.style.background = isErr ? '#dc2626' : '#059669';
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 3500);
+  }
+
+  function getDropPrice(supplierPrice) {
+    return Math.ceil(Number(supplierPrice) * (1 + markupPercent / 100));
+  }
+
+  async function init() {
+    const [setRes, prdRes] = await Promise.all([
+      fetch(`${SB_URL}/rest/v1/drop_settings?id=eq.1`, { headers: HEADERS }),
+      fetch(`${SB_URL}/rest/v1/drop_products?order=id.desc`, { headers: HEADERS })
+    ]);
+    const s = await setRes.json();
+    if (s[0]) markupPercent = Number(s[0].markup_percent) || 0;
+    allProducts = await prdRes.json();
+    renderCats();
+    filterProds();
+  }
+
+  function renderCats() {
+    const cats = ['all', ...new Set(allProducts.map(p => p.category).filter(Boolean))];
+    document.getElementById('catsBar').innerHTML = cats.map(c =>
+      `<button class="cat-btn ${c === activeCat ? 'active' : ''}" onclick="pickCat('${c.replace(/'/g, "\\'")}')">${c === 'all' ? 'Усі товари (' + allProducts.length + ')' : c}</button>`
+    ).join('');
+  }
+
+  function pickCat(c) {
+    activeCat = c;
+    renderCats();
+    filterProds();
+  }
+
+  function filterProds() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const list = allProducts.filter(p =>
+      (activeCat === 'all' || p.category === activeCat) &&
+      (!q || (p.title || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q))
+    );
+
+    document.getElementById('grid').innerHTML = list.map(p => {
+      const img = (p.images || '').split(',')[0] || '';
+      const dropPrice = getDropPrice(p.supplier_price);
+      return `<div class="card">
+        <img src="${img}" onerror="this.style.background='#cbd5e1'">
+        <div class="card-body">
+          <span class="tag">${p.category || 'Товар'}</span>
+          <div class="title">${p.title}</div>
+          <div class="stock">В наявності: ${p.stock} шт.</div>
+          <div class="price-row">
+            <div><small style="color:#64748b; display:block; font-size:11px;">Дроп-ціна</small><span class="price">${dropPrice} грн</span></div>
+            <button class="btn" onclick="openOrder(${p.id})">Оформити дроп</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('') || '<p>Товарів поки немає. Зареєструйтеся як Постачальник та додайте перший товар!</p>';
+  }
+  function exportCatalogCsv() {
+    if (!allProducts.length) return notify('Каталог порожній', true);
+    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const head = ['ID', 'Категорія', 'Назва_позиції_укр', 'Дроп_ціна', 'Залишок', 'Опис_укр', 'Посилання_зображення'].join(';');
+    const rows = allProducts.map(p => [p.id, p.category, p.title, getDropPrice(p.supplier_price), p.stock, p.description, p.images].map(esc).join(';'));
+    const blob = new Blob(['\uFEFF' + [head, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `drophub-price-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    notify('Прайс-лист вивантажено в CSV!');
+  }
+
+  function openOrder(id) {
+    if (!currentUser) {
+      notify('Спочатку увійдіть або зареєструйтеся як Дропшиппер!', true);
+      setTimeout(() => location.href = 'auth.html', 900);
+      return;
+    }
+    activeProd = allProducts.find(x => x.id === id);
+    if (!activeProd) return;
+    const dropPrice = getDropPrice(activeProd.supplier_price);
+    document.getElementById('modalProdInfo').innerHTML = `<strong>${activeProd.title}</strong><br>Дроп-ціна платформи: <b>${dropPrice} грн/шт.</b>`;
+    document.getElementById('oQty').value = 1;
+    document.getElementById('oClientPrice').value = dropPrice + 150;
+    recalcOrder();
+    document.getElementById('orderModal').style.display = 'flex';
+  }
+
+  function closeOrderModal() { document.getElementById('orderModal').style.display = 'none'; }
+
+  function recalcOrder() {
+    if (!activeProd) return;
+    const qty = Number(document.getElementById('oQty').value) || 1;
+    const dropPrice = getDropPrice(activeProd.supplier_price);
+    const clientPrice = Number(document.getElementById('oClientPrice').value) || 0;
+    const profit = (clientPrice - dropPrice) * qty;
+    document.getElementById('profitPreview').textContent = `Ваш чистий заробіток: ${profit} грн`;
+  }
+
+  let cityTimer = null;
+  function searchCity(q) {
+    clearTimeout(cityTimer);
+    const box = document.getElementById('cityList');
+    if (q.trim().length < 2) { box.style.display = 'none'; return; }
+    cityTimer = setTimeout(async () => {
+      const r = await fetch('/api/np', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: NP_KEY, modelName: 'Address', calledMethod: 'searchSettlements', methodProperties: { CityName: q.trim(), Limit: '10' } })
+      });
+      const d = await r.json();
+      const arr = d.data?.[0]?.Addresses || [];
+      box.innerHTML = arr.map(c => `<div class="np-item" onclick="pickCity('${c.DeliveryCity}', '${c.Present.replace(/'/g, "\\'")}')">${c.Present}</div>`).join('');
+      box.style.display = arr.length ? 'block' : 'none';
+    }, 250);
+  }
+
+  async function pickCity(ref, name) {
+    document.getElementById('oCity').value = name;
+    document.getElementById('cityList').style.display = 'none';
+    const sel = document.getElementById('oWh');
+    sel.innerHTML = '<option>Завантаження відділень...</option>';
+    const r = await fetch('/api/np', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apiKey: NP_KEY, modelName: 'Address', calledMethod: 'getWarehouses', methodProperties: { CityRef: ref } })
+    });
+    const d = await r.json();
+    sel.innerHTML = (d.data || []).map(w => `<option value="${w.Description.replace(/"/g, '&quot;')}">${w.Description}</option>`).join('');
+  }
+
+  async function submitDropOrder() {
+    const qty = Number(document.getElementById('oQty').value) || 1;
+    const client_price = Number(document.getElementById('oClientPrice').value) || 0;
+    const customer_name = document.getElementById('oCustName').value.trim();
+    const customer_phone = document.getElementById('oCustPhone').value.trim();
+    const city = document.getElementById('oCity').value.trim();
+    const wh = document.getElementById('oWh').value;
+    const ttn = document.getElementById('oTtn').value.trim();
+
+    if (!customer_name || !customer_phone || !city || !wh) return notify('Заповніть отримувача та відділення Нової Пошти!', true);
+
+    const supplier_price = Number(activeProd.supplier_price);
+    const dropPrice = getDropPrice(supplier_price);
+    const platform_fee = dropPrice - supplier_price;
+    const delivery_info = `${city}, ${wh}`;
+
+    const btn = document.getElementById('sendOrdBtn');
+    btn.disabled = true;
+    try {
+      await fetch(`${SB_URL}/rest/v1/drop_orders`, {
+        method: 'POST', headers: HEADERS,
+        body: JSON.stringify({
+          dropshipper_id: currentUser.id, supplier_id: activeProd.supplier_id,
+          product_id: activeProd.id, product_title: activeProd.title,
+          qty, supplier_price, platform_fee, client_price,
+          customer_name, customer_phone, delivery_info, ttn
+        })
+      });
+
+      await fetch('/api/order', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer: { name: customer_name, phone: customer_phone },
+          delivery: 'Нова Пошта (Дроп)', address: delivery_info,
+          payment: `Наложка клієнту: ${client_price * qty} грн (Комісія платформи: +${Math.round(platform_fee * qty)} грн)`,
+          comment: ttn ? `ТТН: ${ttn}` : 'ТТН ще не додано',
+          items: [{ title: activeProd.title, qty, price: dropPrice }],
+          total: dropPrice * qty
+        })
+      });
+
+      notify('✓ Дроп-замовлення оформлено! Перевірте кабінет.');
+      closeOrderModal();
+    } catch (e) { notify('Помилка оформлення', true); }
+    finally { btn.disabled = false; }
+  }
+
+  init();
+</script>
+</body>
+</html>
