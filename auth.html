@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вхід та реєстрація — DropHub UA</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+    .card { background: #fff; width: 100%; max-width: 440px; border-radius: 20px; padding: 32px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08); }
+    .logo { font-size: 24px; font-weight: 900; color: #2563eb; text-decoration: none; display: inline-block; margin-bottom: 6px; }
+    .sub { color: #64748b; font-size: 14px; margin-bottom: 24px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #f1f5f9; padding: 4px; border-radius: 12px; margin-bottom: 20px; }
+    .tab { border: none; background: transparent; padding: 10px; border-radius: 9px; font-weight: 700; font-size: 14px; cursor: pointer; color: #475569; }
+    .tab.active { background: #fff; color: #2563eb; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 5px; color: #334155; }
+    input, select { width: 100%; padding: 11px 13px; border: 1.5px solid #cbd5e1; border-radius: 11px; font-size: 14px; }
+    input:focus, select:focus { outline: none; border-color: #2563eb; }
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+    .role-box { border: 2px solid #e2e8f0; border-radius: 12px; padding: 12px; cursor: pointer; text-align: center; transition: all .15s; }
+    .role-box.selected { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+    .role-box strong { display: block; font-size: 14px; }
+    .role-box small { font-size: 11px; color: #64748b; }
+    .btn { width: 100%; background: #2563eb; color: #fff; border: none; padding: 13px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 20px; }
+    .btn:hover { background: #1d4ed8; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .msg { margin-top: 14px; font-size: 13px; font-weight: 600; text-align: center; }
+    .back-link { display: block; text-align: center; margin-top: 18px; font-size: 13px; color: #64748b; text-decoration: none; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <a href="index.html" class="logo">⚡ DropHub UA</a>
+  <div class="sub">B2B-платформа дропшипінгу для постачальників та продавців</div>
+
+  <div class="tabs">
+    <button class="tab active" id="tabLogin" onclick="switchMode('login')">Вхід у кабінет</button>
+    <button class="tab" id="tabReg" onclick="switchMode('reg')">Реєстрація</button>
+  </div>
+
+  <div id="regFields" style="display:none;">
+    <label>Оберіть вашу роль на платформі *</label>
+    <div class="role-grid">
+      <div class="role-box selected" id="roleDrop" onclick="pickRole('dropshipper')">
+        <strong>🛍️ Дропшиппер</strong>
+        <small>Продаю товари клієнтам</small>
+      </div>
+      <div class="role-box" id="roleSupp" onclick="pickRole('supplier')">
+        <strong>🏭 Постачальник</strong>
+        <small>Завантажую свої товари</small>
+      </div>
+    </div>
+
+    <label>Ваше ім'я або назва магазину *</label>
+    <input type="text" id="fullName" placeholder="Наприклад: Олександр / AutoShop">
+
+    <label>Телефон (Telegram / Viber) *</label>
+    <input type="tel" id="phone" placeholder="+380...">
+  </div>
+
+  <label>Email *</label>
+  <input type="email" id="email" placeholder="name@gmail.com">
+
+  <label>Пароль (мінімум 6 символів) *</label>
+  <input type="password" id="password" placeholder="••••••" onkeyup="if(event.key==='Enter') submitAuth()">
+
+  <button class="btn" id="submitBtn" onclick="submitAuth()">Увійти</button>
+  <div class="msg" id="msgBox"></div>
+  <a href="index.html" class="back-link">← Повернутися до загального каталогу</a>
+</div>
+<script>
+  const SB_URL = 'https://supabase.co';
+  const SB_KEY = 'sb_publishable_y5tl3qmiHTmck6H7JaJ4Fg_vZpNXoy-';
+  let mode = 'login';
+  let selectedRole = 'dropshipper';
+
+  if (localStorage.getItem('dh_user')) {
+    location.href = 'cabinet.html';
+  }
+
+  function switchMode(m) {
+    mode = m;
+    document.getElementById('tabLogin').classList.toggle('active', m === 'login');
+    document.getElementById('tabReg').classList.toggle('active', m === 'reg');
+    document.getElementById('regFields').style.display = m === 'reg' ? 'block' : 'none';
+    document.getElementById('submitBtn').textContent = m === 'login' ? 'Увійти' : 'Створити акаунт';
+    document.getElementById('msgBox').textContent = '';
+  }
+
+  function pickRole(r) {
+    selectedRole = r;
+    document.getElementById('roleDrop').classList.toggle('selected', r === 'dropshipper');
+    document.getElementById('roleSupp').classList.toggle('selected', r === 'supplier');
+  }
+
+  function showMsg(txt, isErr) {
+    const el = document.getElementById('msgBox');
+    el.style.color = isErr ? '#dc2626' : '#059669';
+    el.textContent = txt;
+  }
+
+  async function submitAuth() {
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value.trim();
+    const btn = document.getElementById('submitBtn');
+
+    if (!email || password.length < 6) {
+      return showMsg('Введіть коректний Email та пароль від 6 символів', true);
+    }
+
+    btn.disabled = true;
+    showMsg('Зачекайте...', false);
+
+    try {
+      if (mode === 'reg') {
+        const fullName = document.getElementById('fullName').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        if (!fullName || !phone) {
+          btn.disabled = false;
+          return showMsg('Заповніть ім’я та телефон', true);
+        }
+
+        const authRes = await fetch(`${SB_URL}/auth/v1/signup`, {
+          method: 'POST',
+          headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const authData = await authRes.json();
+        if (!authRes.ok) throw new Error(authData.msg || authData.error_description || 'Помилка реєстрації');
+
+        const userId = authData.user?.id || authData.id;
+        const profBody = { id: userId, email, full_name: fullName, phone, role: selectedRole };
+
+        await fetch(`${SB_URL}/rest/v1/drop_profiles`, {
+          method: 'POST',
+          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify(profBody)
+        });
+
+        localStorage.setItem('dh_user', JSON.stringify(profBody));
+        showMsg('Акаунт створено! Переходимо в кабінет...', false);
+        setTimeout(() => location.href = 'cabinet.html', 600);
+      } else {
+        const loginRes = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const loginData = await loginRes.json();
+        if (!loginRes.ok) throw new Error('Невірний Email або пароль');
+
+        const userId = loginData.user.id;
+        const pRes = await fetch(`${SB_URL}/rest/v1/drop_profiles?id=eq.${userId}&select=*`, {
+          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+        });
+        const profiles = await pRes.json();
+        const profile = profiles[0] || { id: userId, email, full_name: email, phone: '', role: 'dropshipper' };
+
+        localStorage.setItem('dh_user', JSON.stringify(profile));
+        showMsg('Успішний вхід!', false);
+        setTimeout(() => location.href = 'cabinet.html', 500);
+      }
+    } catch (e) {
+      showMsg(e.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
