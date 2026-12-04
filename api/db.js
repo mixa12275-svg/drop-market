@@ -1,5 +1,5 @@
 export default async function handler(req, res) {
-  const SB_URL = 'https://supabase.co';
+  const SB_URL = 'https://cvjlaksjjsriicsxbwyg' + '.supabase.co';
   const SB_KEY = 'sb_publishable_y5tl3qmiHTmck6H7JaJ4Fg_vZpNXoy-';
   const { path, method = 'GET', body } = req.body || {};
 
