@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Особистий кабінет — DropHub UA</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+    .topbar { background: #1e293b; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .topbar a { color: #38bdf8; text-decoration: none; font-weight: 700; font-size: 18px; }
+    .user-badge { background: #334155; padding: 6px 14px; border-radius: 50px; font-size: 13px; }
+    .btn-out { background: #ef4444; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+    .wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05); margin-bottom: 22px; }
+    h2 { margin-top: 0; font-size: 19px; color: #0f172a; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 10px 0 4px; color: #334155; }
+    input, textarea, select { width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; margin-top: 12px; }
+    .btn-green { background: #059669; }
+    .btn-sm { padding: 6px 11px; font-size: 12px; margin: 0; }
+    .btn-del { background: #ef4444; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+    th { background: #f8fafc; color: #475569; font-weight: 700; }
+    .prod-img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; background: #e2e8f0; }
+    .status-pill { padding: 4px 10px; border-radius: 50px; font-weight: 700; font-size: 12px; background: #e0f2fe; color: #0369a1; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: #059669; color: #fff; padding: 12px 20px; border-radius: 10px; display: none; font-weight: 700; z-index: 999; }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex; align-items:center; gap:16px;">
+    <a href="index.html">⚡ DropHub UA</a>
+    <a href="index.html" style="font-size:14px; color:#e2e8f0;">← Перейти до каталогу товарів</a>
+  </div>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <span class="user-badge" id="userInfo">Завантаження...</span>
+    <button class="btn-out" onclick="logout()">Вийти</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- КАБІНЕТ ПОСТАЧАЛЬНИКА -->
+  <div id="supplierView" style="display:none;">
+    <div class="card" style="border: 2px dashed #059669;">
+      <h2>📦 Масове завантаження товарів (CSV з Prom.ua)</h2>
+      <input type="file" id="csvFile" accept=".csv">
+      <button class="btn btn-green" id="csvBtn" onclick="importSupplierCsv()">Імпортувати мої товари з CSV</button>
+      <div id="csvStatus" style="margin-top:8px; font-size:13px; font-weight:700;"></div>
+    </div>
+
+    <div class="card">
+      <h2>➕ Додати новий товар на платформу</h2>
+      <div class="grid-2">
+        <div>
+          <label>Категорія *</label>
+          <input type="text" id="pCat" placeholder="Автотовари / Іграшки / Електроніка">
+        </div>
+        <div>
+          <label>Назва товару *</label>
+          <input type="text" id="pTitle" placeholder="Наприклад: Тент автомобільний XL">
+        </div>
+        <div>
+          <label>Ваша ціна постачальника (грн) *</label>
+          <input type="number" id="pPrice" placeholder="500">
+        </div>
+        <div>
+          <label>Залишок на складі (шт.)</label>
+          <input type="number" id="pStock" value="15">
+        </div>
+      </div>
+      <label>Опис товару</label>
+      <textarea id="pDesc" rows="3" placeholder="Характеристики, розміри, комплектація..."></textarea>
+      <label>Фото товару</label>
+      <input type="file" id="pFiles" accept="image/*" multiple>
+      <button class="btn" id="saveProdBtn" onclick="addSupplierProduct()">Опублікувати товар</button>
+    </div>
+
+    <div class="card">
+      <h2>Мої товари на платформі (<span id="myProdCount">0</span>)</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Фото</th><th>Назва</th><th>Категорія</th><th>Ваша ціна</th><th>Залишок</th><th>Дія</th></tr></thead>
+          <tbody id="myProductsList"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🚚 Вхідні дроп-замовлення на мої товари</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Товар</th><th>Клієнт та доставка</th><th>Ваша виплата</th><th>ТТН від дропшиппера</th><th>Статус</th></tr></thead>
+          <tbody id="suppOrdersList"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- КАБІНЕТ ДРОПШИППЕРА -->
+  <div id="dropView" style="display:none;">
+    <div class="card">
+      <h2>🛍️ Мої оформлені дроп-замовлення</h2>
+      <p style="font-size:13px; color:#64748b; margin-top:0;">Тут відображаються всі ваші замовлення. Додайте номер ТТН Нової Пошти, щоб постачальник міг відправити посилку.</p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Товар</th><th>Отримувач</th><th>Ціна платформи</th><th>Ваша ціна клієнту</th><th>Ваш заробіток</th><th>ТТН</th><th>Статус</th></tr></thead>
+          <tbody id="dropOrdersList"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+  const SB_URL = 'https://supabase.co';
+  const SB_KEY = 'sb_publishable_y5tl3qmiHTmck6H7JaJ4Fg_vZpNXoy-';
+  const HEADERS = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+
+  const user = JSON.parse(localStorage.getItem('dh_user') || 'null');
+  if (!user) location.href = 'auth.html';
+
+  document.getElementById('userInfo').textContent = `${user.full_name} (${user.role === 'supplier' ? 'Постачальник' : 'Дропшиппер'})`;
+
+  function notify(msg, isErr) {
+    const t = document.getElementById('toast');
+    t.style.background = isErr ? '#dc2626' : '#059669';
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 3500);
+  }
+
+  function logout() {
+    localStorage.removeItem('dh_user');
+    location.href = 'auth.html';
+  }
+
+  if (user.role === 'supplier') {
+    document.getElementById('supplierView').style.display = 'block';
+    loadSupplierProducts();
+    loadSupplierOrders();
+  } else {
+    document.getElementById('dropView').style.display = 'block';
+    loadDropOrders();
+  }
+
+  async function uploadFiles(files) {
+    const urls = [];
+    for (const file of files) {
+      const clean = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const r = await fetch(`${SB_URL}/storage/v1/object/photos/${clean}`, {
+        method: 'POST',
+        headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': file.type },
+        body: file
+      });
+      if (r.ok) urls.push(`${SB_URL}/storage/v1/object/public/photos/${clean}`);
+    }
+    return urls;
+  }
+
+  async function addSupplierProduct() {
+    const category = document.getElementById('pCat').value.trim() || 'Різне';
+    const title = document.getElementById('pTitle').value.trim();
+    const supplier_price = Number(document.getElementById('pPrice').value);
+    const stock = Number(document.getElementById('pStock').value) || 0;
+    const description = document.getElementById('pDesc').value.trim();
+    if (!title || !supplier_price) return notify('Вкажіть назву та ціну товару', true);
+
+    const btn = document.getElementById('saveProdBtn');
+    btn.disabled = true; btn.textContent = 'Збереження...';
+    try {
+      const files = document.getElementById('pFiles').files;
+      const imgs = files.length ? (await uploadFiles(files)).join(',') : '';
+      const res = await fetch(`${SB_URL}/rest/v1/drop_products`, {
+        method: 'POST', headers: HEADERS,
+        body: JSON.stringify({ supplier_id: user.id, category, title, supplier_price, stock, description, images: imgs })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      notify('Товар додано до загального каталогу!');
+      ['pCat', 'pTitle', 'pPrice', 'pDesc', 'pFiles'].forEach(id => document.getElementById(id).value = '');
+      loadSupplierProducts();
+    } catch (e) { notify('Помилка: ' + e.message, true); }
+    finally { btn.disabled = false; btn.textContent = 'Опублікувати товар'; }
+  }
+
+  async function loadSupplierProducts() {
+    const res = await fetch(`${SB_URL}/rest/v1/drop_products?supplier_id=eq.${user.id}&order=id.desc`, { headers: HEADERS });
+    const list = await res.json();
+    document.getElementById('myProdCount').textContent = list.length;
+    document.getElementById('myProductsList').innerHTML = list.map(p => {
+      const img = (p.images || '').split(',')[0] || '';
+      return `<tr>
+        <td><img src="${img}" class="prod-img" onerror="this.style.visibility='hidden'"></td>
+        <td><strong>${p.title}</strong></td>
+        <td>${p.category}</td>
+        <td><b>${p.supplier_price} грн</b></td>
+        <td>${p.stock} шт.</td>
+        <td><button class="btn btn-sm btn-del" onclick="delProd(${p.id})">Видалити</button></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6">У вас поки немає товарів</td></tr>';
+  }
+
+  async function delProd(id) {
+    if (!confirm('Видалити товар?')) return;
+    await fetch(`${SB_URL}/rest/v1/drop_products?id=eq.${id}`, { method: 'DELETE', headers: HEADERS });
+    notify('Товар видалено');
+    loadSupplierProducts();
+  }
+  async function importSupplierCsv() {
+    const file = document.getElementById('csvFile').files[0];
+    if (!file) return notify('Оберіть CSV-файл', true);
+    const st = document.getElementById('csvStatus');
+    st.textContent = 'Імпорт...';
+    try {
+      const buf = await file.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (!text.includes('Назва') && !text.includes('Ціна')) text = new TextDecoder('windows-1251').decode(buf);
+      const sep = (text.split(/\r?\n/)[0] || '').includes(';') ? ';' : ',';
+      const lines = text.split(/\r?\n/).filter(Boolean);
+      const head = lines[0].split(sep).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+      const iTitle = head.findIndex(h => h.includes('назва_позиції'));
+      const iPrice = head.findIndex(h => h === 'ціна');
+      const iCat = head.findIndex(h => h === 'назва_групи');
+      const iImg = head.findIndex(h => h === 'посилання_зображення');
+
+      const items = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+        const title = cols[iTitle] || '';
+        const price = parseFloat((cols[iPrice] || '0').replace(',', '.')) || 0;
+        if (!title || !price) continue;
+        items.push({
+          supplier_id: user.id,
+          category: cols[iCat] || 'Загальна категорія',
+          title, supplier_price: price, stock: 10,
+          description: '', images: cols[iImg] || ''
+        });
+      }
+      for (let i = 0; i < items.length; i += 50) {
+        await fetch(`${SB_URL}/rest/v1/drop_products`, { method: 'POST', headers: HEADERS, body: JSON.stringify(items.slice(i, i + 50)) });
+      }
+      st.textContent = `✅ Завантажено ${items.length} товарів!`;
+      loadSupplierProducts();
+    } catch (e) { st.textContent = '❌ Помилка читання CSV'; }
+  }
+
+  async function loadSupplierOrders() {
+    const res = await fetch(`${SB_URL}/rest/v1/drop_orders?supplier_id=eq.${user.id}&order=id.desc`, { headers: HEADERS });
+    const orders = await res.json();
+    document.getElementById('suppOrdersList').innerHTML = orders.map(o => `<tr>
+      <td>#${o.id}</td>
+      <td><strong>${o.product_title}</strong> (${o.qty} шт.)</td>
+      <td>${o.customer_name}<br>${o.customer_phone}<br><small>${o.delivery_info}</small></td>
+      <td><b>${o.supplier_price * o.qty} грн</b></td>
+      <td>${o.ttn ? `<code>${o.ttn}</code>` : '<span style="color:#d97706;">Очікується ТТН</span>'}</td>
+      <td>
+        <select onchange="updateOrderStatus(${o.id}, this.value)" style="padding:6px; font-size:12px;">
+          ${['Новий', 'Відправлено', 'Виконано', 'Повернення'].map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="6">Замовлень поки немає</td></tr>';
+  }
+
+  async function updateOrderStatus(id, status) {
+    await fetch(`${SB_URL}/rest/v1/drop_orders?id=eq.${id}`, { method: 'PATCH', headers: HEADERS, body: JSON.stringify({ status }) });
+    notify('Статус замовлення оновлено!');
+  }
+
+  async function loadDropOrders() {
+    const res = await fetch(`${SB_URL}/rest/v1/drop_orders?dropshipper_id=eq.${user.id}&order=id.desc`, { headers: HEADERS });
+    const orders = await res.json();
+    document.getElementById('dropOrdersList').innerHTML = orders.map(o => {
+      const baseSum = (Number(o.supplier_price) + Number(o.platform_fee)) * o.qty;
+      const clientSum = Number(o.client_price) * o.qty;
+      const profit = clientSum - baseSum;
+      return `<tr>
+        <td>#${o.id}</td>
+        <td><strong>${o.product_title}</strong> (${o.qty} шт.)</td>
+        <td>${o.customer_name}<br><small>${o.delivery_info}</small></td>
+        <td>${baseSum} грн</td>
+        <td>${clientSum} грн</td>
+        <td><b style="color:#059669;">+${profit} грн</b></td>
+        <td>
+          <div style="display:flex; gap:4px;">
+            <input type="text" id="ttn_${o.id}" value="${o.ttn || ''}" placeholder="2045..." style="width:125px; padding:6px; font-size:12px;">
+            <button class="btn btn-sm" onclick="saveTtn(${o.id})">ОК</button>
+          </div>
+        </td>
+        <td><span class="status-pill">${o.status}</span></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="8">У вас поки немає оформлених замовлень</td></tr>';
+  }
+
+  async function saveTtn(id) {
+    const ttn = document.getElementById('ttn_' + id).value.trim();
+    await fetch(`${SB_URL}/rest/v1/drop_orders?id=eq.${id}`, { method: 'PATCH', headers: HEADERS, body: JSON.stringify({ ttn }) });
+    notify('ТТН збережено для постачальника!');
+  }
+</script>
+</body>
+</html>
